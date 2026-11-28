@@ -20,6 +20,8 @@ const Outlines = preload("res://scripts/world/outlines.gd")
 const Table = preload("res://scripts/weapons/table.gd")
 const CharArt = preload("res://scripts/art/char_art.gd")
 const Fx = preload("res://scripts/fx.gd")
+const Score = preload("res://scripts/core/score.gd")
+const GradeScreen = preload("res://scripts/ui/grade_screen.gd")
 
 const SHORT_TARGET := 330 # the view's short side aims for this many art px; 16:9 desktops get 640x360
 const BORDER := Color("0d0709")
@@ -47,6 +49,9 @@ var level_text := Level.club()
 var rng := RandomNumberGenerator.new()
 var noises: Array = []
 var kills := 0
+var score
+var floor_time := 0.0
+var grade_screen
 var state := "play" # play | dead | clear
 var _state_t := 0.0
 var restart_usec := 0
@@ -87,6 +92,9 @@ func _ready() -> void:
 	hud.add_theme_color_override("font_outline_color", Color.BLACK)
 	hud.add_theme_constant_override("outline_size", 6)
 	ui.add_child(hud)
+	grade_screen = GradeScreen.new()
+	grade_screen.visible = false
+	ui.add_child(grade_screen)
 	controls = Controls.new()
 	add_child(controls)
 	controls.aim_origin = func() -> Vector2: return to_window(player.global_position) if is_instance_valid(player) else Vector2.ZERO
@@ -111,7 +119,11 @@ func build(text: String) -> void:
 	seed(floor_seed)
 	noises.clear()
 	kills = 0
+	score = Score.new()
+	floor_time = 0.0
 	state = "play"
+	if grade_screen:
+		grade_screen.visible = false
 	var info := Level.build(text)
 	map = info.map
 	grid = info.grid
@@ -228,24 +240,44 @@ func popup(at: Vector2, text: String) -> void:
 	fx.pop(at, text)
 
 
-func on_actor_died(a, _hit) -> void:
+## How a kill was made, for the variety bonus.
+static func kill_method(a, hit) -> String:
+	if a.finished:
+		return "finish"
+	return {"shot": "shot", "cut": "cut", "blast": "blast", "blunt": "blow"}.get(hit.kind, hit.kind)
+
+
+func on_actor_died(a, hit) -> void:
 	if a == player:
 		state = "dead"
 		_state_t = 0.0
 	else:
 		kills += 1
-		if enemies().filter(func(e): return e != a).is_empty():
+		var bold := 0 # alerted enemies close to the player at the moment of the kill
+		for e in enemies():
+			if e != a and e.brain.state in [e.brain.CHASE, e.brain.NOTICE_BEAT] and is_instance_valid(player) \
+					and e.global_position.distance_to(player.global_position) < Score.BOLD_RADIUS:
+				bold += 1
+		var pts: int = score.kill(a.kind, kill_method(a, hit), bold)
+		popup(a.global_position + Vector2(-6, -12), "+%d" % pts + (" x%d" % score.combo if score.combo > 1 else ""))
+		if enemies().filter(func(e): return e != a).is_empty() and state == "play":
 			state = "clear"
 			sfx.play("clear")
+			grade_screen.show_result(score.result(floor_time))
 	_update_hud()
 
 
+func on_knockdown(a) -> void:
+	if a != player and score:
+		score.knockdown()
+
+
 func _update_hud() -> void:
-	var line := "KILLS %d   ENEMIES %d" % [kills, enemies().size()]
+	var line := "%d PTS   KILLS %d   ENEMIES %d" % [score.running_total() if score else 0, kills, enemies().size()]
+	if score and score.combo > 1 and score.window > 0.0:
+		line += "\nCOMBO x%d  %s" % [score.combo, "|".repeat(int(ceil(score.window / Score.COMBO_TIME * 10.0)))]
 	if state == "dead":
 		line += "\nYOU DIED   press R to restart"
-	elif state == "clear":
-		line += "\nFLOOR CLEAR   press R to play again"
 	hud.text = line
 
 
@@ -264,6 +296,9 @@ func to_window(p: Vector2) -> Vector2:
 
 func _physics_process(delta: float) -> void:
 	_state_t += delta
+	if state == "play":
+		floor_time += delta
+		score.tick(delta)
 	if controls.take("restart"):
 		build(level_text)
 		return
