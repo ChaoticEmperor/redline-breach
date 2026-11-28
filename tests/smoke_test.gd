@@ -352,6 +352,66 @@ func _run() -> void:
 	ok(main.state == "clear" and main.grade_screen.visible and main.score.kills == 1, "clearing the floor shows the grade screen")
 	ok(main.score.running_total() > 0, "the kill scored (%d)" % main.score.running_total())
 
+	print("== split ==")
+	var Split = load("res://scripts/ui/split.gd")
+	var split_placed := true
+	for split_win in [Vector2(1920, 1080), Vector2(2556, 1179), Vector2(2400, 1080), Vector2(1179, 2556), Vector2(1280, 720)]:
+		var split_k := Main.scale_for(Vector2i(split_win), Main.SHORT_CLOSE)
+		var split_size := Vector2(Split.SIZE + Vector2i.ONE * (Split.FRAME + Split.LINE) * 2) * split_k
+		var split_u := minf(split_win.x, split_win.y) / 360.0
+		var split_at: Dictionary = Controls.layout(split_win.x / split_u, split_win.y / split_u)
+		for i in 16:
+			var split_r: Rect2 = Split.place(Vector2.RIGHT.rotated(TAU * i / 16.0), split_win, split_size, Split.MARGIN * split_k, true)
+			split_placed = split_placed and Rect2(Vector2.ZERO, split_win).encloses(split_r)
+			for split_key in split_at:
+				var split_c: Vector2 = split_at[split_key] * split_u
+				var split_rad: float = {"stick": Controls.STICK_R, "fire": Controls.FIRE_R}.get(split_key, Controls.BTN_R) * split_u
+				var split_closest := Vector2(clampf(split_c.x, split_r.position.x, split_r.end.x), clampf(split_c.y, split_r.position.y, split_r.end.y))
+				split_placed = split_placed and split_closest.distance_to(split_c) >= split_rad
+	ok(split_placed, "a panel fits the screen and stays off the touch controls, in every direction on five screens")
+	var split_old: Vector2i = root.size
+	root.size = Vector2i(1920, 1080)
+	await frames(2)
+	var split_long := "#".repeat(44) + "\n" + ("#" + ".".repeat(42) + "#\n").repeat(3) + "#".repeat(44) + "\n"
+	await fresh(split_long)
+	place(Vector2(8.5, 2.5) * 32.0, Vector2.RIGHT)
+	main.player.health.invulnerable = true
+	main.camera.position = main.player.global_position
+	main.camera.reset_physics_interpolation()
+	await frames(20)
+	var panels_of = main.split
+	ok(main.view_scale == 4 and Vector2(main.view.size) == Vector2(480, 270), "at 1080p the picture is 480x270 art px")
+	var split_idle = main.spawn("guard", main.player.global_position + Vector2(420, 0), Vector2.RIGHT)
+	await frames(20)
+	ok(panels_of.panels.is_empty(), "an enemy outside the picture that has not noticed the player gets no panel")
+	var split_g = main.spawn("gunman", main.player.global_position + Vector2(285, 0), Vector2.LEFT)
+	await frames(12)
+	ok(not panels_of.seen().has_point(split_g.global_position) and panels_of.panels.size() == 1 and panels_of.panels[0].target == split_g,
+			"a gunman that notices the player from outside the picture gets a panel")
+	await frames(10)
+	var split_rect: Rect2 = panels_of.panels[0].rect if panels_of.panels.size() > 0 else Rect2()
+	ok(split_rect.get_center().x > 1920 * 0.75 and Rect2(0, 0, 1920, 1080).encloses(split_rect) and panels_of.panels[0].box.position == split_rect.position,
+			"the panel sits on the screen edge toward it, slid fully in")
+	var split_holder = panels_of.panels[0].box.get_child(1)
+	ok(split_holder.stretch_shrink == main.view_scale and split_holder.get_child(0).size == Split.SIZE,
+			"the panel is drawn at the view's whole-number scale (%dx%d art px)" % [Split.SIZE.x, Split.SIZE.y])
+	ok(split_holder.get_child(0).world_2d == main.view.world_2d and panels_of.panels[0].cam.position.distance_to(split_g.global_position) < 2.0,
+			"the panel shows the same world, centred on the enemy")
+	for i in 3:
+		var split_c = main.spawn("guard", main.player.global_position + Vector2(700 + i * 40, 0), Vector2.LEFT)
+		split_c.brain.state = split_c.brain.CHASE
+	await frames(3)
+	ok(panels_of.panels.size() == Split.MAX, "never more than %d panels" % Split.MAX)
+	ok(panels_of.panels.size() == 2 and not panels_of.panels[0].rect.intersects(panels_of.panels[1].rect), "two panels on one edge do not overlap")
+	split_g.take_hit(Hit.make("shot", Vector2.RIGHT, 260.0, main.player, "player"))
+	split_idle.take_hit(Hit.make("shot", Vector2.RIGHT, 260.0, main.player, "player"))
+	await frames(30)
+	ok(panels_of.panels.all(func(p): return is_instance_valid(p.target) and p.target.kind != "gunman"), "a panel closes when its enemy dies")
+	await frames(420)
+	ok(panels_of.panels.is_empty() and main.enemies().size() == 3, "a panel closes once its enemy is in the picture")
+	root.size = split_old
+	await frames(2)
+
 	print("== the loop ==")
 	await fresh()
 	place(Vector2(4.5, 6.5) * 32.0, Vector2.RIGHT)

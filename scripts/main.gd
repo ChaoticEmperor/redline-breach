@@ -24,6 +24,7 @@ const Hit = preload("res://scripts/core/hit.gd")
 const Score = preload("res://scripts/core/score.gd")
 const GradeScreen = preload("res://scripts/ui/grade_screen.gd")
 const Perf = preload("res://scripts/ui/perf.gd")
+const Split = preload("res://scripts/ui/split.gd")
 
 ## The view's short side aims for this many art px; the scale is the whole number that comes closest.
 ## CLOSE (Paul, 2026-11-28): about 9 tiles high, characters read better on phones (1080p x4 = 480x270,
@@ -85,6 +86,7 @@ static func options() -> Dictionary:
 
 var opts := {}
 var perf # the ?fps=1 overlay
+var split # panels that show an off-screen enemy who noticed the player (?split=0 turns them off)
 
 
 func _ready() -> void:
@@ -110,6 +112,10 @@ func _ready() -> void:
 	world = Node2D.new()
 	world.y_sort_enabled = false
 	view.add_child(world)
+	if opts.get("split", "1") != "0":
+		split = Split.new()
+		split.main = self
+		add_child(split)
 	var ui := CanvasLayer.new()
 	ui.layer = 5
 	add_child(ui)
@@ -150,6 +156,8 @@ func build(text: String) -> void:
 	rng.seed = floor_seed
 	seed(floor_seed)
 	noises.clear()
+	if split:
+		split.clear()
 	kills = 0
 	score = Score.new()
 	floor_time = 0.0
@@ -338,6 +346,8 @@ func _fit() -> void:
 	view_scale = scale_for(win)
 	container.stretch_shrink = view_scale
 	container.size = Vector2(win / view_scale * view_scale)
+	if split:
+		split.clear() # panels are built at the view's scale
 
 
 func to_window(p: Vector2) -> Vector2:
