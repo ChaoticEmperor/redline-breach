@@ -352,6 +352,20 @@ func _run() -> void:
 	ok(main.state == "clear" and main.grade_screen.visible and main.score.kills == 1, "clearing the floor shows the grade screen")
 	ok(main.score.running_total() > 0, "the kill scored (%d)" % main.score.running_total())
 
+	print("== start screen ==")
+	cc.override = false
+	main.started = false
+	main.build(Level.TEST)
+	await frames(2)
+	var waiting = main.spawn("guard", Vector2(9.5, 6.5) * 32.0, Vector2.LEFT)
+	var w0: Vector2 = waiting.global_position
+	await frames(40)
+	ok(main.state == "ready" and waiting.global_position == w0, "the first floor waits behind the start screen (nothing moves)")
+	cc.press("any")
+	await frames(3)
+	ok(main.state == "play" and main.started and not main.start_label.visible, "the first touch, click or key starts it")
+	cc.override = true
+
 	print("== the loop ==")
 	await fresh()
 	place(Vector2(4.5, 6.5) * 32.0, Vector2.RIGHT)
