@@ -71,9 +71,29 @@ body {
 }
 
 #status-progress {
-	bottom: 10%;
-	width: 50%;
-	margin: 0 auto;
+	position: static;
+	width: min(60%, 420px);
+	height: 12px;
+	margin: 18px auto 0;
+	appearance: none;
+	-webkit-appearance: none;
+	border: 2px solid #ff2e88;
+	background: #1c1218;
+}
+#status-progress::-webkit-progress-bar { background: #1c1218; }
+#status-progress::-webkit-progress-value { background: #ff2e88; }
+#status-progress::-moz-progress-bar { background: #ff2e88; }
+#status-title {
+	font: 700 clamp(28px, 7vw, 56px)/1 'Arial Black', 'Helvetica Neue', Arial, sans-serif;
+	color: #f6ede4;
+	text-shadow: 3px 3px 0 #ff2e88, 6px 6px 0 #000;
+	letter-spacing: 0.04em;
+}
+#status-label {
+	margin-top: 12px;
+	font: 600 15px/1.2 'Helvetica Neue', Arial, sans-serif;
+	color: #c3aba3;
+	letter-spacing: 0.12em;
 }
 
 #status-notice {
@@ -166,7 +186,9 @@ body {
 
 		<div id="status">
 			<img id="status-splash" class="$GODOT_SPLASH_CLASSES" src="$GODOT_SPLASH" alt="">
+			<div id="status-title">REDLINE // 1989</div>
 			<progress id="status-progress"></progress>
+			<div id="status-label">LOADING</div>
 			<div id="status-notice"></div>
 		</div>
 
@@ -262,9 +284,12 @@ const engine = new Engine(GODOT_CONFIG);
 		setStatusMode('progress');
 		engine.startGame({
 			'onProgress': function (current, total) {
+				const label = document.getElementById('status-label');
 				if (current > 0 && total > 0) {
 					statusProgress.value = current;
 					statusProgress.max = total;
+					// the download, then a few seconds while the browser starts the engine
+					label.textContent = current >= total ? 'STARTING…' : 'LOADING ' + Math.floor(current / total * 100) + '%';
 				} else {
 					statusProgress.removeAttribute('value');
 					statusProgress.removeAttribute('max');

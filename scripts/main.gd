@@ -84,6 +84,8 @@ static func options() -> Dictionary:
 
 
 var opts := {}
+var started := false # false until the first touch, click or key: the floor waits behind "tap to start"
+var start_label: Label
 var perf # the ?fps=1 overlay
 
 
@@ -123,6 +125,16 @@ func _ready() -> void:
 	grade_screen = GradeScreen.new()
 	grade_screen.visible = false
 	ui.add_child(grade_screen)
+	start_label = Label.new()
+	start_label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	start_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	start_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	start_label.add_theme_font_size_override("font_size", 34)
+	start_label.add_theme_color_override("font_color", Color("f6ede4"))
+	start_label.add_theme_color_override("font_outline_color", Color("ff2e88"))
+	start_label.add_theme_constant_override("outline_size", 10)
+	start_label.visible = false
+	ui.add_child(start_label)
 	if opts.has("fps"):
 		perf = Perf.new()
 		perf.main = self
@@ -182,6 +194,15 @@ func build(text: String) -> void:
 	restart_usec = Time.get_ticks_usec() - t0
 	if opts.has("stress"):
 		stress()
+	# The first floor waits for the player: on a phone the game would otherwise start while the page
+	# is still in their pocket, and browsers keep audio locked until the first touch anyway.
+	if not started and not controls.override:
+		state = "ready"
+		world.process_mode = Node.PROCESS_MODE_DISABLED
+		start_label.text = "TAP TO START" if controls.touch_mode or DisplayServer.is_touchscreen_available() else "CLICK OR PRESS A KEY"
+		start_label.visible = true
+	else:
+		world.process_mode = Node.PROCESS_MODE_INHERIT
 	_update_hud()
 
 
@@ -345,6 +366,13 @@ func to_window(p: Vector2) -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
+	if state == "ready":
+		if controls.take("any") or controls.override:
+			started = true
+			state = "play"
+			world.process_mode = Node.PROCESS_MODE_INHERIT
+			start_label.visible = false
+		return
 	_state_t += delta
 	if state == "play":
 		floor_time += delta
