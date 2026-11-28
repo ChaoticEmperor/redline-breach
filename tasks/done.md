@@ -2,6 +2,11 @@
 
 Newest first. One line per piece of work that reached `develop`; `git log` has the detail.
 
+## 2026-11-28
+
+- Scoring: points by kind times a combo (4 s window, knockdowns refresh it), boldness, variety, time under par,
+  and a floor-clear screen that counts up to a letter grade.
+
 ## 2026-11-27
 
 - Enemy kinds by behaviour: runner (charge), bloater (burst with a readable fuse ring), riot guard

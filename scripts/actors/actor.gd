@@ -43,6 +43,7 @@ var want_kick := false
 var down_t := 0.0
 var dead := false
 var last_body # the Body this actor became when it died
+var finished := false # killed while down (a finish), for the score
 var _down_sprite: Sprite2D
 
 
@@ -125,6 +126,7 @@ func take_hit(hit) -> void:
 		return
 	if is_down() and hit.kind in ["kick", "punch", "blunt"] and hit.source != null and hit.source != self:
 		hit.kind = "blunt" # a blow on a downed actor finishes it
+		finished = true
 	velocity = hit.dir * hit.force
 	health.take(hit)
 
@@ -140,6 +142,7 @@ func _on_knocked(hit) -> void:
 	_down_sprite.visible = true
 	_drop_weapon()
 	main.sfx.play("kick")
+	main.on_knockdown(self)
 
 
 func _down_tick(delta: float) -> void:

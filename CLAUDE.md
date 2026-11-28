@@ -134,6 +134,9 @@ types.
   torso to the aim, AnimatedSprite2D from the skin. `scripts/art/`: `char_art.gd` and `prop_art.gd`
   load the art from a sheet + JSON; **swap the art by swapping the files** (another skin name, or
   Tandem's export with the same layout).
+- `scripts/core/score.gd`: the floor's score as pure rules (points by kind times the combo, a 4 s window
+  that knockdowns refresh, boldness near alerted enemies, variety of kill methods, time under par, and the
+  letter grade); `scripts/ui/grade_screen.gd` counts it up on a cleared floor.
 - `scripts/controls.gd` (touch + keyboard/mouse), `scripts/sfx.gd` (synthesised sound),
   `scripts/fx.gd` (tracers, flashes, shards, pops, shake).
 - **Art and levels in Tandem** (http://localhost:7480), all in the Tandem project **"REDLINE Breach"**
