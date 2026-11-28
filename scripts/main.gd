@@ -20,10 +20,18 @@ const Outlines = preload("res://scripts/world/outlines.gd")
 const Table = preload("res://scripts/weapons/table.gd")
 const CharArt = preload("res://scripts/art/char_art.gd")
 const Fx = preload("res://scripts/fx.gd")
+const Hit = preload("res://scripts/core/hit.gd")
 const Score = preload("res://scripts/core/score.gd")
 const GradeScreen = preload("res://scripts/ui/grade_screen.gd")
+const Perf = preload("res://scripts/ui/perf.gd")
 
-const SHORT_TARGET := 330 # the view's short side aims for this many art px; 16:9 desktops get 640x360
+## The view's short side aims for this many art px; the scale is the whole number that comes closest.
+## CLOSE (Paul, 2026-11-28): about 9 tiles high, characters read better on phones (1080p x4 = 480x270,
+## 1440p x5 = 512x288). WIDE: the earlier 20x11 tiles (16:9 desktops 640x360), kept to compare (?zoom=wide).
+const SHORT_CLOSE := 288
+const SHORT_WIDE := 330
+const SHORT_TARGET := SHORT_CLOSE
+static var short_target := SHORT_TARGET
 const BORDER := Color("0d0709")
 const LEAD := 40.0
 const LOOK_FAR := 150.0
@@ -57,11 +65,31 @@ var _state_t := 0.0
 var restart_usec := 0
 
 
-static func scale_for(size: Vector2i) -> int:
-	return maxi(1, roundi(float(mini(size.x, size.y)) / SHORT_TARGET))
+static func scale_for(size: Vector2i, target := -1) -> int:
+	return maxi(1, roundi(float(mini(size.x, size.y)) / (short_target if target < 0 else target)))
+
+
+## Options from the web address (?zoom=wide&fps=1&stress=1) or the command line (-- zoom=wide fps=1).
+static func options() -> Dictionary:
+	var out := {}
+	var args: Array = OS.get_cmdline_user_args()
+	if OS.has_feature("web"):
+		var q = JavaScriptBridge.eval("window.location.search", true)
+		if q is String and q.length() > 1:
+			args += Array(q.substr(1).split("&"))
+	for a in args:
+		var kv: PackedStringArray = str(a).split("=")
+		out[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	return out
+
+
+var opts := {}
+var perf # the ?fps=1 overlay
 
 
 func _ready() -> void:
+	opts = options()
+	short_target = SHORT_WIDE if opts.get("zoom", "") == "wide" else SHORT_TARGET
 	RenderingServer.set_default_clear_color(BORDER)
 	Sfx.warm()
 	sfx = Sfx.new()
@@ -95,6 +123,10 @@ func _ready() -> void:
 	grade_screen = GradeScreen.new()
 	grade_screen.visible = false
 	ui.add_child(grade_screen)
+	if opts.has("fps"):
+		perf = Perf.new()
+		perf.main = self
+		ui.add_child(perf)
 	controls = Controls.new()
 	add_child(controls)
 	controls.aim_origin = func() -> Vector2: return to_window(player.global_position) if is_instance_valid(player) else Vector2.ZERO
@@ -148,7 +180,25 @@ func build(text: String) -> void:
 	fx = Fx.new()
 	world.add_child(fx)
 	restart_usec = Time.get_ticks_usec() - t0
+	if opts.has("stress"):
+		stress()
 	_update_hud()
+
+
+## The worst case for frame rate (?stress=1): STRESS_BODIES corpses thrown across the lobby and the
+## dancefloor, and the blood layer filled to its cap.
+const STRESS_BODIES := 40
+
+
+func stress() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 7
+	for i in STRESS_BODIES:
+		var at := Vector2(r.randf_range(2.0, 19.0), r.randf_range(10.5, 15.5)) * Level.TILE
+		var e: Node = spawn("guard", at, Vector2.RIGHT)
+		e.take_hit(Hit.make("shot", Vector2.RIGHT.rotated(r.randf() * TAU), r.randf_range(150.0, 400.0), null, "player"))
+	while decals.blobs.size() < decals.MAX:
+		decals.splat(Vector2(r.randf_range(2.0, 19.0), r.randf_range(8.0, 16.0)) * Level.TILE, Vector2.RIGHT.rotated(r.randf() * TAU), 1.5, r)
 
 
 ## Places one object the level (or a test) names at `pos`; returns it.

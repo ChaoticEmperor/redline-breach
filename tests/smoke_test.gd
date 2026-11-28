@@ -92,11 +92,17 @@ func _run() -> void:
 			for j in range(i + 1, keys.size()):
 				good = good and p.distance_to(at[keys[j]]) >= r.get(keys[i], Controls.BTN_R) + r.get(keys[j], Controls.BTN_R)
 		ok(good, "touch controls fit and do not overlap at %dx%d units" % [sz.x, sz.y])
-	var want := {Vector2i(1280, 720): 2, Vector2i(1920, 1080): 3, Vector2i(2560, 1440): 4, Vector2i(2556, 1179): 4, Vector2i(2400, 1080): 3}
+	var want := {Vector2i(1280, 720): 3, Vector2i(1920, 1080): 4, Vector2i(2560, 1440): 5, Vector2i(2556, 1179): 4, Vector2i(2400, 1080): 4}
 	var scales_ok := true
+	var tiles_ok := true
 	for sz in want:
-		scales_ok = scales_ok and Main.scale_for(sz) == want[sz]
-	ok(scales_ok, "the view scales by a whole number (720p x2, 1080p x3, 1440p x4, phones x3-4)")
+		var k := Main.scale_for(sz, Main.SHORT_CLOSE)
+		scales_ok = scales_ok and k == want[sz]
+		var short_tiles := mini(sz.x, sz.y) / k / 32.0
+		tiles_ok = tiles_ok and short_tiles >= 7.0 and short_tiles <= 9.5
+	ok(scales_ok, "the close view scales by a whole number (720p x3, 1080p x4, 1440p x5, phones x4)")
+	ok(tiles_ok, "the close view shows 7 to 9.5 tiles on the short side on every screen")
+	ok(Main.scale_for(Vector2i(1920, 1080), Main.SHORT_WIDE) == 3, "the wide view (?zoom=wide) keeps 1080p at x3 (640x360)")
 
 	print("== art ==")
 	for skin in ["player", "guard", "infected"]:
